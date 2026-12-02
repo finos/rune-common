@@ -375,7 +375,7 @@ public class RosettaCsvMapper extends CsvMapper  {
         if (!(value instanceof RosettaModelObject)) {
             return schema;
         }
-        return reorderColumns(schema, declarationOrder((RosettaModelObject) value));
+        return reorderColumns(schema, DeclarationOrderReader.readAttributeNames((RosettaModelObject) value));
     }
 
     /**
@@ -387,7 +387,7 @@ public class RosettaCsvMapper extends CsvMapper  {
      * {@code process} visitor, which does not report every property jackson serialises — a
      * metadata-annotated attribute ({@code [metadata scheme]}, {@code [metadata id]}) is generated as a
      * {@code FieldWithMeta*} wrapper and so arrives at {@code processRosetta} rather than
-     * {@code processBasic}. {@link DeclarationOrderCollector} records those, so they keep their declaration
+     * {@code processBasic}. {@link DeclarationOrderReader} records those, so they keep their declaration
      * position; a property no collector knows about at all would otherwise be dropped from the schema
      * silently, and jackson then fails on writing a property with no column ({@code Unrecognized column})
      * or rejects a file whose width no longer matches.</p>
@@ -410,20 +410,8 @@ public class RosettaCsvMapper extends CsvMapper  {
         return builder.build();
     }
 
-    /**
-     * Recovers attribute declaration order from the generated {@code process(RosettaPath, Processor)}
-     * visitor, which walks attributes in the order they appear in the {@code .rosetta} source.
-     * {@code @RosettaAttribute}/{@code @RuneAttribute} carry only a name, no index, so the visitor is
-     * the only source of this order.
-     */
-    private List<String> declarationOrder(RosettaModelObject instance) {
-        DeclarationOrderCollector collector = new DeclarationOrderCollector();
-        instance.process(RosettaPath.valueOf(instance.getType().getSimpleName()), collector);
-        return collector.attributeNames;
-    }
-
     private List<String> declarationOrder(Class<?> valueType) {
-        return declarationOrder(emptyInstance(valueType));
+        return DeclarationOrderReader.readAttributeNames(emptyInstance(valueType));
     }
 
     /**
@@ -486,58 +474,9 @@ public class RosettaCsvMapper extends CsvMapper  {
     }
 
     /**
-     * Collects the attribute names {@code process} visits, in visitation (declaration) order.
-     *
-     * <p>Records what {@code processRosetta} visits as well as what {@code processBasic} does, because a
-     * <b>metadata-annotated</b> attribute is not visited as basic: {@code [metadata scheme]} or
-     * {@code [metadata id]} on a {@code string} is generated as a {@code FieldWithMetaString} wrapper,
-     * which is a {@link RosettaModelObject}, so the visitor routes it to {@code processRosetta}. Such an
-     * attribute is still a column jackson serialises, so it has to keep its declaration position.</p>
-     *
-     * <p>Recursion is declined in both cases: only the attribute's own position is wanted, never the fields
-     * inside a wrapper or a complex attribute, which are not columns. A genuinely complex attribute is
-     * recorded too, harmlessly — {@link #reorderColumns} skips a name it does not find among
-     * {@code schemaFor}'s columns, and jackson is what refuses to write a nested object into a cell.</p>
-     */
-    private static final class DeclarationOrderCollector implements Processor {
-        private final List<String> attributeNames = new ArrayList<>();
-
-        @Override
-        public <R extends RosettaModelObject> boolean processRosetta(RosettaPath path, Class<? extends R> rosettaType,
-                R instance, RosettaModelObject parent, AttributeMeta... metas) {
-            attributeNames.add(path.getElement().getPath());
-            return false;
-        }
-
-        @Override
-        public <R extends RosettaModelObject> boolean processRosetta(RosettaPath path, Class<? extends R> rosettaType,
-                List<? extends R> instance, RosettaModelObject parent, AttributeMeta... metas) {
-            attributeNames.add(path.getElement().getPath());
-            return false;
-        }
-
-        @Override
-        public <T> void processBasic(RosettaPath path, Class<? extends T> rosettaType, T instance,
-                RosettaModelObject parent, AttributeMeta... metas) {
-            attributeNames.add(path.getElement().getPath());
-        }
-
-        @Override
-        public <T> void processBasic(RosettaPath path, Class<? extends T> rosettaType, Collection<? extends T> instance,
-                RosettaModelObject parent, AttributeMeta... metas) {
-            attributeNames.add(path.getElement().getPath());
-        }
-
-        @Override
-        public Report report() {
-            return null;
-        }
-    }
-
-    /**
      * Walks a value's simple attributes looking for one holding a value that cannot round-trip,
      * throwing as soon as it finds one. Declines to recurse into a complex attribute for the same
-     * reason {@link DeclarationOrderCollector} does: tabular CSV types have none.
+     * reason {@link DeclarationOrderReader} does: tabular CSV types have none.
      */
     private static final class RoundTripCollisionDetector implements Processor {
         private final String listDelimiter;
@@ -735,7 +674,7 @@ public class RosettaCsvMapper extends CsvMapper  {
 
     /**
      * Collects the attribute names {@code process} visits via its multi-valued overload — the
-     * declaration-order counterpart of {@link DeclarationOrderCollector}, scoped to only the
+     * declaration-order counterpart of {@link DeclarationOrderReader}, scoped to only the
      * attributes a CSV list column applies to.
      */
     private static final class MultiValuedAttributeCollector implements Processor {

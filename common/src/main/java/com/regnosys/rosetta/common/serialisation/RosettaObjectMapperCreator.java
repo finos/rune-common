@@ -82,7 +82,7 @@ public class RosettaObjectMapperCreator implements ObjectMapperCreator {
 
     public static RosettaObjectMapperCreator forJSON() {
         boolean supportRosettaEnumValue = true;
-        ObjectMapper base = new ObjectMapper();
+        ObjectMapper base = new ObjectMapper().registerModule(new DeclarationOrderModule());
         return new RosettaObjectMapperCreator(new RosettaJSONModule(supportRosettaEnumValue), base);
     }
 

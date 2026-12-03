@@ -1,0 +1,14 @@
+namespace serialisation.test.declarationorder
+
+// Upper-case attribute names: the generated field (zETA) does not match its JSON property (ZETA), so Jackson
+// cannot take the field order and would otherwise order these properties by reflection on the getters.
+type Parent:
+    ZETA string (0..1)
+    ALPHA string (0..1)
+
+type Child extends Parent:
+    MID string (0..*)
+    SCHEMED string (0..1)
+        [metadata scheme]
+    BETA Parent (0..1)
+    AARDVARK int (0..1)

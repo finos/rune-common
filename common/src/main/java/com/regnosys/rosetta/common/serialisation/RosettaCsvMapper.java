@@ -412,13 +412,13 @@ public class RosettaCsvMapper extends CsvMapper  {
      * order via {@link RosettaModelObject#process}.
      */
     private static RosettaModelObject emptyInstance(Class<?> valueType) {
-        String failure = "Cannot determine CSV column declaration order for " + valueType.getName()
-                + ": no static builder() method found on it or an enclosing type. RosettaCsvMapper requires a "
-                + "Rosetta-generated model type.";
+        String failure = "Cannot determine CSV column declaration order for " + valueType.getName();
         try {
-            return DeclarationOrderReader.newEmptyInstance(valueType).orElseThrow(() -> new IllegalStateException(failure));
+            return DeclarationOrderReader.newEmptyInstance(valueType).orElseThrow(() -> new IllegalStateException(failure
+                    + ": no static builder() method found on it or an enclosing type. RosettaCsvMapper requires a "
+                    + "Rosetta-generated model type."));
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(failure, e);
+            throw new IllegalStateException(failure + ": its builder() could not be called", e);
         }
     }
 

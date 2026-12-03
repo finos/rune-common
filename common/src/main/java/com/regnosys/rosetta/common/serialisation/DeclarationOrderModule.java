@@ -29,6 +29,8 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.BeanPropertyWriter;
 import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
 import com.rosetta.model.lib.RosettaModelObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,12 +52,16 @@ import java.util.Set;
  * alphabetically, for classes that are not Rune types, and for a Rune type whose {@code process} does not visit every
  * property under its JSON name, such as the hand-written {@code MetaFields}, or whose empty instance cannot be built
  * or visited.</p>
+ *
+ * <p>{@link RosettaObjectMapperCreator#forJSON()} registers it; register it on a JSON mapper built another way to get
+ * the same order.</p>
  */
-class DeclarationOrderModule extends SimpleModule {
+public class DeclarationOrderModule extends SimpleModule {
 
     private static final long serialVersionUID = 1L;
+    private static final Logger LOGGER = LoggerFactory.getLogger(DeclarationOrderModule.class);
 
-    DeclarationOrderModule() {
+    public DeclarationOrderModule() {
         super(DeclarationOrderModule.class.getSimpleName());
         setSerializerModifier(new DeclarationOrderSorter());
     }
@@ -123,6 +129,7 @@ class DeclarationOrderModule extends SimpleModule {
         } catch (ReflectiveOperationException | RuntimeException e) {
             // a type whose empty instance cannot be built or visited, such as one nested in a non-public class,
             // keeps Jackson's order rather than failing to serialise
+            LOGGER.warn("Writing {} in Jackson's property order: cannot read its attribute declaration order", beanClass.getName(), e);
             return positions;
         }
         for (String name : attributeNames) {

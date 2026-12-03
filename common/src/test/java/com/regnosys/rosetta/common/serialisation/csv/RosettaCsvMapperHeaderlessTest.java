@@ -121,6 +121,15 @@ public class RosettaCsvMapperHeaderlessTest {
                 .build(), user);
     }
 
+    /** A builder class takes its column order from the type it builds. */
+    @Test
+    void headerlessReadIntoABuilderClassBindsByDeclarationOrder() throws JsonMappingException {
+        Class<?> builderClass = User.UserBuilderImpl.class;
+        Object read = headerlessMapper().readValue("A,B,C,D\n", builderClass);
+
+        assertEquals(User.builder().setUsername("A").setIdentifier("B").setFirstName("C").setLastName("D").build(), read);
+    }
+
     /**
      * One row per object is the commonest shape of all, and the one where a row eaten as a header leaves
      * nothing to bind, so it is pinned separately from the multi-row case.

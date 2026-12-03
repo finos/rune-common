@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.AnnotationIntrospector;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializationConfig;
+import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.BeanPropertyWriter;
 import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
@@ -49,8 +50,8 @@ import java.util.Set;
  * <p>Properties named in an explicit {@code @JsonPropertyOrder} stay first, as Jackson placed them, and the rest
  * follow in declaration order. The properties are left as Jackson ordered them when the mapper or the class sorts
  * alphabetically, for classes that are not Rune types, and for a Rune type whose {@code process} does not visit every
- * property under its JSON name, such as the hand-written {@code MetaFields}, or whose {@code builder()} cannot be
- * called.</p>
+ * property under its JSON name, such as the hand-written {@code MetaFields}, or whose empty instance cannot be built
+ * or visited.</p>
  */
 class DeclarationOrderModule extends SimpleModule {
 
@@ -74,9 +75,8 @@ class DeclarationOrderModule extends SimpleModule {
                     : config.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)) {
                 return beanProperties;
             }
-            Map<String, Integer> positions = declarationPositions(beanDesc.getBeanClass());
-            String[] explicitOrder = introspector.findSerializationPropertyOrder(beanDesc.getClassInfo());
-            Set<String> explicitlyOrdered = explicitOrder == null ? new HashSet<>() : new HashSet<>(Arrays.asList(explicitOrder));
+            Map<String, Integer> positions = readDeclarationPositions(beanDesc.getBeanClass());
+            Set<String> explicitlyOrdered = explicitlyOrderedNames(introspector.findSerializationPropertyOrder(beanDesc.getClassInfo()), beanDesc);
             List<BeanPropertyWriter> ordered = new ArrayList<>();
             List<BeanPropertyWriter> rest = new ArrayList<>();
             for (BeanPropertyWriter property : beanProperties) {
@@ -94,21 +94,37 @@ class DeclarationOrderModule extends SimpleModule {
         }
     }
 
+    /** The JSON names of the properties {@code explicitOrder} names, by JSON or internal name, as Jackson matches them. */
+    private static Set<String> explicitlyOrderedNames(String[] explicitOrder, BeanDescription beanDesc) {
+        Set<String> names = new HashSet<>();
+        if (explicitOrder == null) {
+            return names;
+        }
+        names.addAll(Arrays.asList(explicitOrder));
+        for (BeanPropertyDefinition property : beanDesc.findProperties()) {
+            if (names.contains(property.getInternalName())) {
+                names.add(property.getName());
+            }
+        }
+        return names;
+    }
+
     /** Each attribute name of the Rune type {@code beanClass} is or implements, by declaration position; empty for other classes. */
-    private static Map<String, Integer> declarationPositions(Class<?> beanClass) {
+    private static Map<String, Integer> readDeclarationPositions(Class<?> beanClass) {
         Map<String, Integer> positions = new HashMap<>();
         Method builder = RosettaModelObject.class.isAssignableFrom(beanClass) ? findBuilderFactory(beanClass) : null;
         if (builder == null) {
             return positions;
         }
-        RosettaModelObject emptyInstance;
+        List<String> attributeNames;
         try {
-            emptyInstance = (RosettaModelObject) builder.invoke(null);
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            // a type whose builder cannot be called, such as one nested in a non-public class, keeps Jackson's order
+            attributeNames = DeclarationOrderReader.readAttributeNames((RosettaModelObject) builder.invoke(null));
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException e) {
+            // a type whose empty instance cannot be built or visited, such as one nested in a non-public class,
+            // keeps Jackson's order rather than failing to serialise
             return positions;
         }
-        for (String name : DeclarationOrderReader.readAttributeNames(emptyInstance)) {
+        for (String name : attributeNames) {
             positions.putIfAbsent(name, positions.size());
         }
         return positions;
@@ -119,7 +135,8 @@ class DeclarationOrderModule extends SimpleModule {
         for (Class<?> candidate = beanClass; candidate != null; candidate = candidate.getEnclosingClass()) {
             try {
                 Method builder = candidate.getMethod("builder");
-                if (Modifier.isStatic(builder.getModifiers()) && RosettaModelObject.class.isAssignableFrom(builder.getReturnType())) {
+                if (Modifier.isStatic(builder.getModifiers()) && candidate.isAssignableFrom(beanClass)
+                        && RosettaModelObject.class.isAssignableFrom(builder.getReturnType())) {
                     return builder;
                 }
             } catch (NoSuchMethodException e) {

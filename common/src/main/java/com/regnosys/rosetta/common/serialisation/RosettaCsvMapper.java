@@ -384,12 +384,9 @@ public class RosettaCsvMapper extends CsvMapper  {
      * the ordered ones.
      *
      * <p>That last part is load-bearing, not defensive. {@code order} comes from the generated
-     * {@code process} visitor, which does not report every property jackson serialises — a
-     * metadata-annotated attribute ({@code [metadata scheme]}, {@code [metadata id]}) is generated as a
-     * {@code FieldWithMeta*} wrapper and so arrives at {@code processRosetta} rather than
-     * {@code processBasic}. {@link DeclarationOrderReader} records those, so they keep their declaration
-     * position; a property no collector knows about at all would otherwise be dropped from the schema
-     * silently, and jackson then fails on writing a property with no column ({@code Unrecognized column})
+     * {@code process} visitor, which need not report every property jackson serialises (the
+     * hand-written {@code MetaFields} does not); a property the visitor does not report would otherwise
+     * be dropped from the schema silently, and jackson then fails on writing a property with no column ({@code Unrecognized column})
      * or rejects a file whose width no longer matches.</p>
      */
     private static CsvSchema reorderColumns(CsvSchema schema, List<String> order) {
@@ -475,8 +472,8 @@ public class RosettaCsvMapper extends CsvMapper  {
 
     /**
      * Walks a value's simple attributes looking for one holding a value that cannot round-trip,
-     * throwing as soon as it finds one. Declines to recurse into a complex attribute for the same
-     * reason {@link DeclarationOrderReader} does: tabular CSV types have none.
+     * throwing as soon as it finds one. Declines to recurse into a complex attribute: tabular CSV types
+     * have none.
      */
     private static final class RoundTripCollisionDetector implements Processor {
         private final String listDelimiter;
@@ -673,9 +670,8 @@ public class RosettaCsvMapper extends CsvMapper  {
     }
 
     /**
-     * Collects the attribute names {@code process} visits via its multi-valued overload — the
-     * declaration-order counterpart of {@link DeclarationOrderReader}, scoped to only the
-     * attributes a CSV list column applies to.
+     * Collects the names of the basic-typed attributes {@code process} visits via its multi-valued
+     * overload: the attributes a CSV list column applies to.
      */
     private static final class MultiValuedAttributeCollector implements Processor {
         private final Set<String> attributeNames = new HashSet<>();

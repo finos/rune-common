@@ -76,12 +76,52 @@ class DeclarationOrderTest {
     }
 
     @Test
+    void propertyExplicitlyOrderedByItsInternalNameStaysFirst() throws Exception {
+        ObjectMapper mapper = RosettaObjectMapper.getNewRosettaObjectMapper().addMixIn(Child.class, AardvarkByInternalName.class);
+
+        assertEquals(Arrays.asList("AARDVARK", "ZETA", "ALPHA", "MID", "SCHEMED", "BETA"), fieldNames(write(mapper, readChild())));
+    }
+
+    @JsonPropertyOrder({"aardvark"})
+    private interface AardvarkByInternalName {
+    }
+
+    @Test
+    void classSortingAlphabeticallyStillSortsAlphabetically() throws Exception {
+        ObjectMapper mapper = RosettaObjectMapper.getNewRosettaObjectMapper().addMixIn(Child.class, Alphabetic.class);
+
+        assertEquals(Arrays.asList("AARDVARK", "ALPHA", "BETA", "MID", "SCHEMED", "ZETA"), fieldNames(write(mapper, readChild())));
+    }
+
+    @JsonPropertyOrder(alphabetic = true)
+    private interface Alphabetic {
+    }
+
+    @Test
+    void keepsJacksonsOrderForAClassThatIsNotARuneType() throws Exception {
+        assertEquals(withoutDeclarationOrder().writeValueAsString(new PlainBean()),
+                RosettaObjectMapper.getNewRosettaObjectMapper().writeValueAsString(new PlainBean()));
+    }
+
+    public static class PlainBean {
+        public String getZulu() {
+            return "z";
+        }
+
+        public String getAlpha() {
+            return "a";
+        }
+    }
+
+    @Test
     void keepsJacksonsOrderForATypeWhoseProcessDoesNotVisitEveryProperty() throws Exception {
         // MetaFields.process visits "location" for the property JSON calls "scopedLocation", and never visits "address"
         MetaFields meta = MetaFields.builder().setScheme("s").setAddress("a").setScopedKey("k").setGlobalKey("g").build();
-        ObjectMapper withoutDeclarationOrder = new RosettaObjectMapperCreator(new RosettaJSONModule(true), new ObjectMapper()).create();
+        assertEquals(withoutDeclarationOrder().writeValueAsString(meta), RosettaObjectMapper.getNewRosettaObjectMapper().writeValueAsString(meta));
+    }
 
-        assertEquals(withoutDeclarationOrder.writeValueAsString(meta), RosettaObjectMapper.getNewRosettaObjectMapper().writeValueAsString(meta));
+    private static ObjectMapper withoutDeclarationOrder() {
+        return new RosettaObjectMapperCreator(new RosettaJSONModule(true), new ObjectMapper()).create();
     }
 
     private static Child readChild() throws Exception {

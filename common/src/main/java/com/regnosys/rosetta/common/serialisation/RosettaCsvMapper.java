@@ -367,7 +367,7 @@ public class RosettaCsvMapper extends CsvMapper  {
         if (!RosettaModelObject.class.isAssignableFrom(valueType)) {
             return schema;
         }
-        return reorderColumns(schema, declarationOrder(valueType));
+        return reorderColumns(schema, DeclarationOrderReader.readAttributeNames(emptyInstance(valueType)));
     }
 
     private CsvSchema schemaInDeclarationOrder(Object value) {
@@ -407,23 +407,18 @@ public class RosettaCsvMapper extends CsvMapper  {
         return builder.build();
     }
 
-    private List<String> declarationOrder(Class<?> valueType) {
-        return DeclarationOrderReader.readAttributeNames(emptyInstance(valueType));
-    }
-
     /**
-     * An empty instance of a Rosetta-generated model interface, used only to recover attribute
-     * declaration order via {@link RosettaModelObject#process}. Requires the static {@code builder()}
-     * method every such interface declares — not an implementation or builder class.
+     * An empty instance of a Rosetta-generated model type, used only to recover attribute declaration
+     * order via {@link RosettaModelObject#process}.
      */
     private static RosettaModelObject emptyInstance(Class<?> valueType) {
+        String failure = "Cannot determine CSV column declaration order for " + valueType.getName()
+                + ": no static builder() method found on it or an enclosing type. RosettaCsvMapper requires a "
+                + "Rosetta-generated model type.";
         try {
-            return (RosettaModelObject) valueType.getMethod("builder").invoke(null);
+            return DeclarationOrderReader.newEmptyInstance(valueType).orElseThrow(() -> new IllegalStateException(failure));
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(
-                    "Cannot determine CSV column declaration order for " + valueType.getName()
-                            + ": no static builder() method found. RosettaCsvMapper requires a Rosetta-generated "
-                            + "model interface, not an implementation or builder class.", e);
+            throw new IllegalStateException(failure, e);
         }
     }
 

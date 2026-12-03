@@ -30,9 +30,6 @@ import com.fasterxml.jackson.databind.ser.BeanPropertyWriter;
 import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
 import com.rosetta.model.lib.RosettaModelObject;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -40,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -112,14 +110,17 @@ class DeclarationOrderModule extends SimpleModule {
     /** Each attribute name of the Rune type {@code beanClass} is or implements, by declaration position; empty for other classes. */
     private static Map<String, Integer> readDeclarationPositions(Class<?> beanClass) {
         Map<String, Integer> positions = new HashMap<>();
-        Method builder = RosettaModelObject.class.isAssignableFrom(beanClass) ? findBuilderFactory(beanClass) : null;
-        if (builder == null) {
+        if (!RosettaModelObject.class.isAssignableFrom(beanClass)) {
             return positions;
         }
         List<String> attributeNames;
         try {
-            attributeNames = DeclarationOrderReader.readAttributeNames((RosettaModelObject) builder.invoke(null));
-        } catch (IllegalAccessException | InvocationTargetException | RuntimeException e) {
+            Optional<RosettaModelObject> emptyInstance = DeclarationOrderReader.newEmptyInstance(beanClass);
+            if (!emptyInstance.isPresent()) {
+                return positions;
+            }
+            attributeNames = DeclarationOrderReader.readAttributeNames(emptyInstance.get());
+        } catch (ReflectiveOperationException | RuntimeException e) {
             // a type whose empty instance cannot be built or visited, such as one nested in a non-public class,
             // keeps Jackson's order rather than failing to serialise
             return positions;
@@ -128,21 +129,5 @@ class DeclarationOrderModule extends SimpleModule {
             positions.putIfAbsent(name, positions.size());
         }
         return positions;
-    }
-
-    /** The static {@code builder()} of the generated Rune type interface: {@code beanClass} itself, or the interface enclosing its implementation or builder. */
-    private static Method findBuilderFactory(Class<?> beanClass) {
-        for (Class<?> candidate = beanClass; candidate != null; candidate = candidate.getEnclosingClass()) {
-            try {
-                Method builder = candidate.getMethod("builder");
-                if (Modifier.isStatic(builder.getModifiers()) && candidate.isAssignableFrom(beanClass)
-                        && RosettaModelObject.class.isAssignableFrom(builder.getReturnType())) {
-                    return builder;
-                }
-            } catch (NoSuchMethodException e) {
-                // not the generated type interface: try the enclosing class
-            }
-        }
-        return null;
     }
 }

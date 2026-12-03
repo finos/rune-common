@@ -25,9 +25,12 @@ import com.rosetta.model.lib.path.RosettaPath;
 import com.rosetta.model.lib.process.AttributeMeta;
 import com.rosetta.model.lib.process.Processor;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Reads a Rune type's attribute names in declaration order, inherited attributes first, from its generated
@@ -44,6 +47,27 @@ final class DeclarationOrderReader implements Processor {
     private final List<String> attributeNames = new ArrayList<>();
 
     private DeclarationOrderReader() {
+    }
+
+    /**
+     * An empty instance of the Rune type {@code type} is or implements, from the static {@code builder()} of its
+     * generated interface: {@code type} itself, or the interface enclosing its implementation or builder. Empty when
+     * there is no such interface.
+     */
+    static Optional<RosettaModelObject> newEmptyInstance(Class<?> type) throws ReflectiveOperationException {
+        for (Class<?> candidate = type; candidate != null; candidate = candidate.getEnclosingClass()) {
+            Method builder;
+            try {
+                builder = candidate.getMethod("builder");
+            } catch (NoSuchMethodException e) {
+                continue;
+            }
+            if (Modifier.isStatic(builder.getModifiers()) && candidate.isAssignableFrom(type)
+                    && RosettaModelObject.class.isAssignableFrom(builder.getReturnType())) {
+                return Optional.of((RosettaModelObject) builder.invoke(null));
+            }
+        }
+        return Optional.empty();
     }
 
     static List<String> readAttributeNames(RosettaModelObject instance) {

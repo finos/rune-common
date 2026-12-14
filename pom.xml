@@ -98,7 +98,7 @@
         <gpg.keyname>configured-by-release-profile</gpg.keyname>
         <gpg.passphrase>configured-by-release-profile</gpg.passphrase>
 
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <!-- jackson-annotations is released with major.minor versions only since 2.20 -->
         <jackson-annotations.version>2.23</jackson-annotations.version>
         <guice.version>6.0.0</guice.version>

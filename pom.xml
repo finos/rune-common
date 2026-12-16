@@ -92,7 +92,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.enforced.version>[21,22)</java.enforced.version>
         <maven.compiler.release>8</maven.compiler.release>
-        <rune.dsl.version>10.17.2</rune.dsl.version>
+        <rune.dsl.version>10.17.3</rune.dsl.version>
 
         <!-- Release -->
         <gpg.keyname>configured-by-release-profile</gpg.keyname>
@@ -196,11 +196,6 @@
                 <version>${rune.dsl.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.finos.rune</groupId>
-                <artifactId>rune-runtime</artifactId>
-                <version>${rune.dsl.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.quickfixj</groupId>

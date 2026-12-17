@@ -69,7 +69,7 @@ The `common` module uses `rune-maven-plugin` during `generate-test-sources` to c
 
 ## Key Conventions
 
-**Dependency Injection**: Guice is used for DI. The `checkstyle-for-deprecated-guice.xml` rule (active on all builds) **forbids** `com.google.inject.Inject`, `com.google.inject.name.Named`, `com.google.inject.Provider`, and `com.google.inject.Singleton`. Use `jakarta.inject` equivalents instead.
+**Dependency Injection**: Guice is used for DI. The `checkstyle-for-deprecated-guice.xml` rule (active on all builds) **forbids** `com.google.inject.Inject`, `com.google.inject.name.Named`, `com.google.inject.Provider`, and `com.google.inject.Singleton`. Use the `javax.inject` equivalents instead (`javax.inject.Inject`, `javax.inject.Named`, `javax.inject.Provider`, `javax.inject.Singleton`). `jakarta.inject` is forbidden too: the same file fails the build on any Java line containing `jakarta.inject`.
 
 **Rosetta Model Object pattern**: All model types implement `RosettaModelObject` from `rune-runtime`. The standard pattern is immutable objects with a mutable builder: `obj.toBuilder().prune().build()`. Processing (hashing, key collection, etc.) uses the `.process(RosettaPath, Processor)` visitor.
 

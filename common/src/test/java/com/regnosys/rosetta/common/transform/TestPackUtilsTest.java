@@ -20,6 +20,7 @@ package com.regnosys.rosetta.common.transform;
  * ==============
  */
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.csv.LabelProviderResolverTest;
@@ -28,6 +29,7 @@ import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Ingest;
 import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
+import csv.test.user.User;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -271,6 +273,30 @@ class TestPackUtilsTest {
     private static class UnannotatedFunction implements RosettaFunction {
     }
 
+    private static final String SEMICOLON_CSV_CONFIG = "serialisation/csv/csv-config/semicolon-csv-config.json";
+
+    @Ingest(format = SerializationFormat.CSV)
+    private static class CsvIngestWithoutConfigPath implements RosettaFunction {
+    }
+
+    @Projection(format = SerializationFormat.CSV)
+    private static class CsvProjectionWithoutConfigPath implements RosettaFunction {
+    }
+
+    private static User sampleUser() {
+        return User.builder()
+                .setUsername("asmith")
+                .setIdentifier("id-001")
+                .setFirstName("Alice")
+                .setLastName("Smith")
+                .build();
+    }
+
+    /** First line of the CSV: semicolon-separated only when the semicolon config was read. */
+    private static String header(String csv) {
+        return csv.substring(0, csv.indexOf('\n'));
+    }
+
     @Test
     void getInputObjectMapperUsesPipelineSerialisationWhenAnnotationAbsent() {
         ObjectMapper defaultMapper = new ObjectMapper();
@@ -324,5 +350,32 @@ class TestPackUtilsTest {
         assertSame(defaultWriter, TestPackUtils.getOutputObjectWriter(null, UnannotatedFunction.class, null, defaultWriter));
         // An @Ingest (not @Projection) does not supply an output writer.
         assertSame(defaultWriter, TestPackUtils.getOutputObjectWriter(null, JsonIngestFunction.class, null, defaultWriter));
+    }
+
+    @Test
+    void getInputObjectMapperUsesPipelineConfigPathWhenAnnotationHasNone() throws JsonProcessingException {
+        // @Ingest(format = CSV) with no configPath, in a pipeline whose inputSerialisation names a CSV config:
+        // the config file must be read, not dropped in favour of a bare mapper.
+        PipelineModel.Serialisation csvWithConfig =
+                new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.CSV, SEMICOLON_CSV_CONFIG);
+        ObjectMapper resolved = TestPackUtils.getInputObjectMapper(csvWithConfig, CsvIngestWithoutConfigPath.class, new ObjectMapper());
+        assertEquals("username;identifier;firstName;lastName", header(resolved.writeValueAsString(sampleUser())));
+    }
+
+    @Test
+    void getOutputObjectWriterUsesPipelineConfigPathWhenAnnotationHasNone() throws JsonProcessingException {
+        PipelineModel.Serialisation csvWithConfig =
+                new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.CSV, SEMICOLON_CSV_CONFIG);
+        ObjectWriter resolved = TestPackUtils.getOutputObjectWriter(csvWithConfig, CsvProjectionWithoutConfigPath.class, null, new ObjectMapper().writer());
+        assertEquals("username;identifier;firstName;lastName", header(resolved.writeValueAsString(sampleUser())));
+    }
+
+    @Test
+    void getOutputObjectWriterIgnoresPipelineConfigPathForADifferentFormat() throws JsonProcessingException {
+        // The annotation still decides the format: a pipeline config for another format is not merged in.
+        PipelineModel.Serialisation xmlWithConfig =
+                new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.XML, SEMICOLON_CSV_CONFIG);
+        ObjectWriter resolved = TestPackUtils.getOutputObjectWriter(xmlWithConfig, CsvProjectionWithoutConfigPath.class, null, new ObjectMapper().writer());
+        assertEquals("username,identifier,firstName,lastName", header(resolved.writeValueAsString(sampleUser())));
     }
 }

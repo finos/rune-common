@@ -32,10 +32,11 @@ import javax.xml.namespace.QName;
  * {@link XsiTypeValue}), e.g. {@code xsi:type="ext:Square"} adds {@code {urn:my.extension}Square}. The
  * xsi:type attribute itself is left as it is, so a model property named {@code type} still receives it.
  *
- * <p>{@link RosettaXmlFactory} wraps every StAX reader its parsers read from in this one. A prefix can only
- * be resolved while the reader is on the element that carries it. Resolving it here means the value still
- * identifies the type after Jackson has buffered the element's tokens, which it does for the children of a
- * type with a VIRTUAL attribute or a content model.
+ * <p>{@link RosettaXmlFactory} wraps the StAX reader its parsers read from in this one only when the XML
+ * configuration names an XSD type for at least one type; otherwise nothing selects a type by xsi:type and the
+ * plain reader is used. A prefix can only be resolved while the reader is on the element that carries it.
+ * Resolving it here means the value still identifies the type after Jackson has buffered the element's
+ * tokens, which it does for the children of a type with a VIRTUAL attribute or a content model.
  */
 final class XsiTypeResolvingStreamReader extends StreamReader2Delegate {
 

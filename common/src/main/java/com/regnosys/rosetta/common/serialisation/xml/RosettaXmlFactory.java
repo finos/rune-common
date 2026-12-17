@@ -32,9 +32,11 @@ import java.io.IOException;
 
 /**
  * The {@link XmlFactory} of {@link RosettaXmlMapper}. Its parsers are {@link RosettaXmlParser}s, which can
- * tell whether the StAX reader is on the element just started, and read through an
+ * tell whether the StAX reader is on the element just started. When the XML configuration names an XSD type
+ * for at least one type (see {@code RosettaXmlMapper}), they also read through an
  * {@link XsiTypeResolvingStreamReader}, which gives an element's xsi:type with its prefix resolved as an
- * extra {@link XsiTypeValue#FIELD_NAME} attribute. {@code XsiTypeDeserializer} relies on both.
+ * extra {@link XsiTypeValue#FIELD_NAME} attribute. {@code XsiTypeDeserializer} relies on both, and is only
+ * used in that case. Otherwise the parsers read the plain StAX reader and no attribute is added.
  */
 final class RosettaXmlFactory extends XmlFactory {
     private static final long serialVersionUID = 1L;

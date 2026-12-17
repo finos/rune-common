@@ -28,11 +28,15 @@ import com.regnosys.rosetta.common.transform.LabelProviderResolver;
 import com.rosetta.model.lib.RosettaModelObject;
 import com.rosetta.model.lib.functions.LabelProvider;
 import com.rosetta.model.lib.path.RosettaPath;
+import com.regnosys.rosetta.common.serialisation.fix.processor.RuneFIXSerializerIssue;
 import com.regnosys.rosetta.common.serialisation.fix.processor.RuneFIXSerializerProcessor;
 import com.regnosys.rosetta.common.serialisation.fix.processor.RuneFIXSerializerReport;
 import org.quickfixj.CharsetSupport;
 import quickfix.DataDictionary;
 import quickfix.Message;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Primary orchestrator for converting Rune domain models into QuickFIX/J messages and FIX-formatted strings.
@@ -49,6 +53,14 @@ import quickfix.Message;
  *   <li><b>Validation:</b> Each write operation can optionally validate the generated transactional FIX body against the application {@link DataDictionary}. Validation diagnostics are returned through {@link RuneFIXSerializerReport} and are disabled by default.
  * </li>
  * </ul>
+ *
+ * <p><b>Errors.</b> An attribute that cannot be mapped to FIX (no label, no tag in the dictionary, or no group
+ * metadata) is recorded as an error in the {@link RuneFIXSerializerReport} and left out of the message.
+ * {@link #writeValueAsFIXReport(Object, boolean)} returns that report, partial message and issues together, and
+ * never throws for them. Every method that returns only the message ({@link #writeValueAsFIXMessage(Object, boolean)},
+ * the {@code writeValueAsString} and {@code writeValueAsBytes} methods and the mapper's writers) throws a
+ * {@link RuneFIXSerializationException} instead of returning an incomplete message. When validation is requested,
+ * a validation failure is an error too.</p>
  *
  * <p><b>Jackson integration.</b> Like {@code RosettaCsvMapper}, this is an {@link ObjectMapper}, so it can be
  * used wherever one is expected. FIX is not a JSON-shaped format, so only the entry points below are
@@ -110,6 +122,14 @@ public class RuneFIXMapper extends ObjectMapper {
         return dictionary;
     }
 
+    /**
+     * Serialises the value and returns the full report: the FIX message and any issues found. Attributes that could
+     * not be mapped are left out of the message and recorded as errors; this method does not throw for them.
+     *
+     * @return the report, or {@code null} for a {@code null} value
+     * @throws IllegalArgumentException if the value is not a rune model object, or its type has no FIX labels or
+     *                                  routed MsgType
+     */
     public RuneFIXSerializerReport writeValueAsFIXReport(Object value, boolean validate) {
         if (value == null) return null;
         if (!(value instanceof RosettaModelObject)) {
@@ -135,15 +155,35 @@ public class RuneFIXMapper extends ObjectMapper {
         return writeValueAsFIXReport(value, false);
     }
 
+    /**
+     * Serialises the value to a QuickFIX/J message.
+     *
+     * @return the message, or {@code null} for a {@code null} value
+     * @throws RuneFIXSerializationException if the report has errors, so the message would be incomplete (or, with
+     *                                       {@code validate}, would fail validation). Use
+     *                                       {@link #writeValueAsFIXReport(Object, boolean)} to get the partial message
+     *                                       and the issues without an exception.
+     */
     public Message writeValueAsFIXMessage(Object value, boolean validate) {
         RuneFIXSerializerReport report = writeValueAsFIXReport(value, validate);
-        return report == null ? null : report.getFixMessage();
+        if (report == null) {
+            return null;
+        }
+        if (report.hasErrors()) {
+            throw new RuneFIXSerializationException(errorMessage(value, report), report);
+        }
+        return report.getFixMessage();
     }
 
     public Message writeValueAsFIXMessage(Object value) {
         return writeValueAsFIXMessage(value, false);
     }
 
+    /**
+     * The FIX message as a string, or {@code null} for a {@code null} value.
+     *
+     * @throws RuneFIXSerializationException if the report has errors; see {@link #writeValueAsFIXMessage(Object, boolean)}
+     */
     public String writeValueAsString(Object value, boolean validate) {
         Message fixMessage = writeValueAsFIXMessage(value, validate);
         return fixMessage != null ? fixMessage.toString() : null;
@@ -157,11 +197,24 @@ public class RuneFIXMapper extends ObjectMapper {
     /**
      * The FIX message encoded in the QuickFIX/J charset ({@link CharsetSupport#getCharsetInstance()}), or
      * {@code null} for a {@code null} value.
+     *
+     * @throws RuneFIXSerializationException if the report has errors; see {@link #writeValueAsFIXMessage(Object, boolean)}
      */
     @Override
     public byte[] writeValueAsBytes(Object value) {
         String fix = writeValueAsString(value);
         return fix == null ? null : fix.getBytes(CharsetSupport.getCharsetInstance());
+    }
+
+    private static String errorMessage(Object value, RuneFIXSerializerReport report) {
+        List<RuneFIXSerializerIssue> errors = report.getErrors();
+        String typeName = ((RosettaModelObject) value).getType().getName();
+        return errors.stream()
+                .map(issue -> issue.getCode() + " at '" + issue.getPath() + "': " + issue.getMessage())
+                .collect(Collectors.joining("\n  ",
+                        "Could not serialise " + typeName + " to FIX, " + errors.size()
+                                + (errors.size() == 1 ? " error" : " errors") + ":\n  ",
+                        ""));
     }
 
     @Override

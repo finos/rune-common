@@ -32,6 +32,10 @@
             <field name="LastQty" required="N"/>
             <field name="LastPx" required="N"/>
             <field name="TransactTime" required="N"/>
+            <field name="TradeDate" required="N"/>
+            <field name="TransBkdTime" required="N"/>
+            <field name="MDEntryDate" required="N"/>
+            <field name="MDEntryTime" required="N"/>
             <group name="NoTradePriceConditions" required="N">
                 <field name="TradePriceCondition" required="N"/>
             </group>
@@ -48,6 +52,7 @@
         <component name="Instrument">
             <field name="SecurityID" required="N"/>
             <field name="Currency" required="N"/>
+            <field name="MaturityMonthYear" required="N"/>
         </component>
     </components>
     <fields>
@@ -61,9 +66,14 @@
             <value enum="2" description="SELL"/>
         </field>
         <field number="60" name="TransactTime" type="UTCTIMESTAMP"/>
+        <field number="75" name="TradeDate" type="LOCALMKTDATE"/>
+        <field number="200" name="MaturityMonthYear" type="MONTHYEAR"/>
+        <field number="272" name="MDEntryDate" type="UTCDATEONLY"/>
+        <field number="273" name="MDEntryTime" type="UTCTIMEONLY"/>
         <field number="448" name="PartyID" type="STRING"/>
         <field number="452" name="PartyRole" type="INT"/>
         <field number="453" name="NoPartyIDs" type="NUMINGROUP"/>
+        <field number="483" name="TransBkdTime" type="UTCTIMESTAMP"/>
         <field number="552" name="NoSides" type="NUMINGROUP"/>
         <field number="570" name="PreviouslyReported" type="BOOLEAN"/>
         <field number="571" name="TradeReportID" type="STRING"/>

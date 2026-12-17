@@ -4,6 +4,7 @@
     "FixTradeCaptureReport": "AE",
     "FixPartiallyLabelledReport": "AE",
     "FixUnknownLabelReport": "AE",
-    "FixUnlabelledReport": "AE"
+    "FixUnlabelledReport": "AE",
+    "FixTradeDatesReport": "AE"
   }
 }

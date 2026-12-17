@@ -24,11 +24,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.rosetta.model.lib.records.Date;
 import quickfix.DataDictionary;
 import quickfix.FieldType;
 import quickfix.Message;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -105,5 +111,70 @@ class FIXSerializerFormatterTest {
                         140,
                         true)
         );
+    }
+
+    @Test
+    void setField_LocalDate_UsesFixDateFormat() throws Exception {
+        when(dictionary.getFieldType(75)).thenReturn(FieldType.LOCALMKTDATE);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 75, LocalDate.of(2024, 1, 31));
+        assertEquals("20240131", target.getString(75));
+    }
+
+    @Test
+    void setField_RuneDate_UsesFixDateFormatForUtcDate() throws Exception {
+        when(dictionary.getFieldType(272)).thenReturn(FieldType.UTCDATE);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 272, Date.of(2024, 1, 31));
+        assertEquals("20240131", target.getString(272));
+    }
+
+    @Test
+    void setField_ZonedDateTime_IsConvertedToUtcForLegacyTimeField() throws Exception {
+        when(dictionary.getFieldType(60)).thenReturn(FieldType.TIME);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 60,
+                ZonedDateTime.of(2024, 1, 31, 12, 0, 0, 0, ZoneOffset.ofHours(2)));
+        assertEquals("20240131-10:00:00.000", target.getString(60));
+    }
+
+    @Test
+    void setField_LocalDateTimeWithNanos_KeepsNanosecondPrecision() throws Exception {
+        when(dictionary.getFieldType(60)).thenReturn(FieldType.UTCTIMESTAMP);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 60, LocalDateTime.of(2024, 1, 31, 9, 15, 30, 123_456_789));
+        assertEquals("20240131-09:15:30.123456789", target.getString(60));
+    }
+
+    @Test
+    void setField_LocalTimeWithMicros_KeepsMicrosecondPrecision() throws Exception {
+        when(dictionary.getFieldType(273)).thenReturn(FieldType.UTCTIMEONLY);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 273, LocalTime.of(9, 15, 30, 123_456_000));
+        assertEquals("09:15:30.123456", target.getString(273));
+    }
+
+    @Test
+    void setField_DateForTimestampField_ThrowsException() {
+        when(dictionary.getFieldType(60)).thenReturn(FieldType.UTCTIMESTAMP);
+        Message target = new Message();
+        assertThrows(IllegalArgumentException.class,
+                () -> FIXSerializerFormatter.setField(target, dictionary, 60, Date.of(2024, 1, 31)));
+    }
+
+    @Test
+    void setField_TimeForDateField_ThrowsException() {
+        when(dictionary.getFieldType(75)).thenReturn(FieldType.LOCALMKTDATE);
+        Message target = new Message();
+        assertThrows(IllegalArgumentException.class,
+                () -> FIXSerializerFormatter.setField(target, dictionary, 75, LocalTime.of(9, 15)));
+    }
+
+    @Test
+    void setField_DateForStringField_KeepsItsStringForm() throws Exception {
+        when(dictionary.getFieldType(58)).thenReturn(FieldType.STRING);
+        Message target = new Message();
+        FIXSerializerFormatter.setField(target, dictionary, 58, Date.of(2024, 1, 31));
+        assertEquals("2024-01-31", target.getString(58));
     }
 }

@@ -248,6 +248,33 @@ public class XmlSerialisationTest {
     }
 
     @Test
+    public void testEmptyListValueItemFails() {
+        ListValueContainer container = ListValueContainer.builder().addCodes("A").addCodes("").build();
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> xmlMapper.writeValueAsString(container));
+        assertTrue(e.getMessage().contains("'Codes'") && e.getMessage().contains("item ''"), e.getMessage());
+    }
+
+    @Test
+    public void testListValueItemContainingWhitespaceFails() {
+        ListValueContainer container = ListValueContainer.builder().addCodes("A B").addCodes("C").build();
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> xmlMapper.writeValueAsString(container));
+        assertTrue(e.getMessage().contains("'Codes'") && e.getMessage().contains("item 'A B'"), e.getMessage());
+    }
+
+    @Test
+    public void testListValueItemContainingTabOrNewlineFails() {
+        for (String code : Arrays.asList("A\tB", "A\nB", " A")) {
+            ListValueContainer container = ListValueContainer.builder().addCodes(code).build();
+
+            assertThrows(JsonProcessingException.class, () -> xmlMapper.writeValueAsString(container), code);
+        }
+    }
+
+    @Test
     public void testRepeatedListValueElementFails() {
         String xml = "<ListValueContainer><Amounts>1</Amounts><Amounts>2</Amounts></ListValueContainer>";
 

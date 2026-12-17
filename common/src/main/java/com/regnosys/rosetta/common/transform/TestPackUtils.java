@@ -266,7 +266,9 @@ public class TestPackUtils {
     /**
      * Resolves the input de-serialising {@link ObjectMapper} for a transform function: the function's
      * {@code @Ingest} annotation when present, then the pipeline's (deprecated) {@code inputSerialisation},
-     * and finally the supplied default mapper.
+     * and finally the supplied default mapper. When the annotation has a format but no config path, and
+     * the pipeline serialisation has the same format with a config path, that config file is used, as in
+     * {@link TransformSerializationResolver#input(Class, PipelineModel.Serialisation)}.
      *
      * <p><b>Labelled CSV.</b> The annotation path declares {@link TransformRoot#input()}, so a
      * function-rooted {@code @RuneLabelProvider} — which is rooted at the function's <em>output</em> type —
@@ -293,8 +295,13 @@ public class TestPackUtils {
         DeprecationLogger.warnOnce(LOGGER, "TestPackUtils.getInputObjectMapper",
                 "TestPackUtils.getInputObjectMapper is deprecated; resolve the serialization with "
                         + "TransformSerializationResolver and construct through a TransformMapperFactory.");
-        Optional<ObjectMapper> fromAnnotation = TransformSerializationResolver.input(functionClass)
-                .map(serialization -> CLASSPATH_FACTORY.create(serialization, functionClass, TransformRoot.input()));
+        // Resolve an annotated function with the pipeline serialisation too, so a pipeline config file for
+        // the annotation's format is still read when the annotation names none. A function without an
+        // annotation keeps the pipeline fallback below.
+        Optional<ObjectMapper> fromAnnotation = TransformSerializationResolver.input(functionClass).isPresent()
+                ? TransformSerializationResolver.input(functionClass, inputSerialisation)
+                        .map(serialization -> CLASSPATH_FACTORY.create(serialization, functionClass, TransformRoot.input()))
+                : Optional.empty();
         return fromAnnotation
                 .orElseGet(() -> legacyObjectMapper(inputSerialisation).orElse(defaultObjectMapper));
     }
@@ -302,7 +309,8 @@ public class TestPackUtils {
     /**
      * Resolves the output serialising {@link ObjectWriter} for a transform function: the function's
      * {@code @Projection} annotation when present, then the pipeline's (deprecated)
-     * {@code outputSerialisation}, and finally the supplied default writer.
+     * {@code outputSerialisation}, and finally the supplied default writer. A pipeline config file is used
+     * for an annotation without one in the same way as for the input side.
      *
      * @param outputSerialisation the pipeline output serialisation (may be {@code null})
      * @param functionClass       the generated transform function class (may be {@code null})
@@ -320,8 +328,11 @@ public class TestPackUtils {
         DeprecationLogger.warnOnce(LOGGER, "TestPackUtils.getOutputObjectWriter",
                 "TestPackUtils.getOutputObjectWriter is deprecated; resolve the serialization with "
                         + "TransformSerializationResolver and construct through a TransformMapperFactory.");
-        Optional<ObjectWriter> fromAnnotation = TransformSerializationResolver.output(functionClass)
-                .map(serialization -> CLASSPATH_FACTORY.createWriter(serialization, functionClass, TransformRoot.output()));
+        // As in getInputObjectMapper: an annotated function still reads the pipeline config file for its format.
+        Optional<ObjectWriter> fromAnnotation = TransformSerializationResolver.output(functionClass).isPresent()
+                ? TransformSerializationResolver.output(functionClass, outputSerialisation)
+                        .map(serialization -> CLASSPATH_FACTORY.createWriter(serialization, functionClass, TransformRoot.output()))
+                : Optional.empty();
         return fromAnnotation
                 .orElseGet(() -> legacyObjectMapper(outputSerialisation, labelProvider)
                         .map(ObjectMapper::writerWithDefaultPrettyPrinter)

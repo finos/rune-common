@@ -36,23 +36,30 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Writes a multi-cardinality attribute as an XSD list type: each item serialised by its own serializer,
- * then joined with single spaces into one value.
+ * then joined with single spaces into one value. Since a reader splits that value on whitespace, an item
+ * that is empty or contains whitespace could not be read back as itself, so it is rejected.
  */
 public class XmlListValueSerializer extends StdSerializer<Collection<?>> implements ContextualSerializer {
 
     private static final long serialVersionUID = 1L;
 
+    /** The same whitespace {@link com.regnosys.rosetta.common.serialisation.xml.deserialization.XmlListValueDeserializer} splits on. */
+    private static final Pattern WHITESPACE = Pattern.compile("\\s");
+
+    private final String propertyName;
     private final JsonSerializer<Object> itemSerializer;
 
     public XmlListValueSerializer() {
-        this(null);
+        this(null, null);
     }
 
-    private XmlListValueSerializer(JsonSerializer<Object> itemSerializer) {
+    private XmlListValueSerializer(String propertyName, JsonSerializer<Object> itemSerializer) {
         super(Collection.class, false);
+        this.propertyName = propertyName;
         this.itemSerializer = itemSerializer;
     }
 
@@ -63,7 +70,7 @@ public class XmlListValueSerializer extends StdSerializer<Collection<?>> impleme
             return prov.reportBadDefinition(type,
                     "xmlList is configured on " + describe(property) + ", which is not a multi-cardinality attribute");
         }
-        return new XmlListValueSerializer(prov.findValueSerializer(type.getContentType(), property));
+        return new XmlListValueSerializer(describe(property), prov.findValueSerializer(type.getContentType(), property));
     }
 
     @Override
@@ -91,7 +98,13 @@ public class XmlListValueSerializer extends StdSerializer<Collection<?>> impleme
                 throw JsonMappingException.from(gen,
                         "xmlList items must serialise to a single value, but " + item.getClass().getName() + " does not");
             }
-            return parser.getText();
+            String text = parser.getText();
+            if (text.isEmpty() || WHITESPACE.matcher(text).find()) {
+                throw JsonMappingException.from(gen,
+                        "xmlList items must be non-empty and contain no whitespace, but " + propertyName
+                                + " has the item '" + text + "', which would not read back as one item");
+            }
+            return text;
         }
     }
 

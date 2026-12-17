@@ -104,18 +104,18 @@ public class RosettaCsvMapperNullTokenTest {
     }
 
     /**
-     * A configured null token in a middle column routes the document through the list-stripping pre-pass
-     * ({@code stripListElementsMeaningAbsent}), which must not change the row's arity. A Java {@code null}
-     * left in the row would be omitted by jackson's CSV generator rather than written as an empty field,
-     * dropping the column and shifting every later one a place left — silent, and plausible rather than
-     * obviously wrong.
+     * A configured null token in a column other than the last (here the first of two) routes the document
+     * through the list-stripping pre-pass ({@code stripListElementsMeaningAbsent}), which must not change the
+     * row's arity. A Java {@code null} left in the row would be omitted by jackson's CSV generator rather than
+     * written as an empty field, dropping the column and shifting every later one a place left — silent, and
+     * plausible rather than obviously wrong.
      *
      * <p>{@code MultiCardinalityAttributes} rather than a scalar-only type, since a scalar-only type never
      * enters the pre-pass at all: it returns its input unchanged whenever the type has no multi-cardinality
      * attribute, before reading a single row.</p>
      */
     @Test
-    void aNullTokenInAMiddleColumnDoesNotShiftTheColumnsAfterIt() throws IOException {
+    void aNullTokenBeforeTheLastColumnDoesNotShiftTheColumnsAfterIt() throws IOException {
         RosettaCSVConfiguration config = RosettaCSVConfiguration.builder()
                 .setNullToken("N/A")
                 .build();
@@ -136,7 +136,7 @@ public class RosettaCsvMapperNullTokenTest {
      * with a non-default token.
      */
     @Test
-    void anEmptyCellInAMiddleColumnDoesNotShiftTheColumnsAfterIt() throws IOException {
+    void anEmptyCellBeforeTheLastColumnDoesNotShiftTheColumnsAfterIt() throws IOException {
         RosettaCsvMapper mapper = RosettaCsvMapper.createCsvObjectMapper();
 
         MultiCardinalityAttributes result = mapper.readValue("id,tags\n,EUR\n", MultiCardinalityAttributes.class);

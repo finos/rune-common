@@ -303,6 +303,72 @@ class RuneFIXMapperSerialisationTest {
     }
 
     // ---------------------------------------------------------------------------
+    // Errors from the methods that return only the message
+    // ---------------------------------------------------------------------------
+
+    @Test
+    void shouldThrowFromWriteValueAsStringWhenAnAttributeHasNoLabel() {
+        FixPartiallyLabelledReport value = FixPartiallyLabelledReport.builder()
+                .setTradeReportID("TR-1")
+                .setNotLabelled("dropped")
+                .build();
+
+        RuneFIXSerializationException exception = assertThrows(RuneFIXSerializationException.class,
+                () -> mapper.writeValueAsString(value));
+
+        assertEquals(1, exception.getErrors().size(), () -> describe(exception.getReport().getIssues()));
+        RuneFIXSerializerIssue issue = exception.getErrors().get(0);
+        assertEquals(RuneFIXSerializerIssue.Code.MISSING_LABEL_MAPPING, issue.getCode());
+        assertEquals("FixPartiallyLabelledReport.notLabelled", issue.getPath());
+        assertTrue(exception.getMessage().contains(FixPartiallyLabelledReport.class.getName()), exception.getMessage());
+        assertTrue(exception.getMessage().contains("FixPartiallyLabelledReport.notLabelled"), exception.getMessage());
+        // The partial message is still available from the report.
+        assertEquals("571=TR-1|", body(exception.getReport().getFixMessage().toString()));
+    }
+
+    @Test
+    void shouldThrowFromWriteValueAsStringWhenALabelHasNoFixTag() {
+        FixUnknownLabelReport value = FixUnknownLabelReport.builder()
+                .setTradeReportID("TR-1")
+                .setUnknown("dropped")
+                .build();
+
+        RuneFIXSerializationException exception = assertThrows(RuneFIXSerializationException.class,
+                () -> mapper.writeValueAsString(value));
+
+        assertEquals(RuneFIXSerializerIssue.Code.MISSING_FIX_TAG, exception.getErrors().get(0).getCode());
+        assertTrue(exception.getMessage().contains("NotAFixField"), exception.getMessage());
+    }
+
+    @Test
+    void shouldThrowFromEveryMessageOnlyWriteMethodWhenSerialisationHasErrors() {
+        FixPartiallyLabelledReport value = FixPartiallyLabelledReport.builder()
+                .setTradeReportID("TR-1")
+                .setNotLabelled("dropped")
+                .build();
+        ObjectMapper objectMapper = mapper;
+
+        assertThrows(RuneFIXSerializationException.class, () -> mapper.writeValueAsFIXMessage(value));
+        assertThrows(RuneFIXSerializationException.class, () -> mapper.writeValueAsBytes(value));
+        assertThrows(RuneFIXSerializationException.class, () -> objectMapper.writeValueAsString(value));
+        assertThrows(RuneFIXSerializationException.class, () -> mapper.writer().writeValueAsString(value));
+        assertThrows(RuneFIXSerializationException.class, () -> mapper.writer().writeValueAsBytes(value));
+        assertThrows(RuneFIXSerializationException.class,
+                () -> mapper.writerWithDefaultPrettyPrinter().writeValueAsString(value));
+    }
+
+    @Test
+    void shouldThrowWhenValidationIsRequestedAndFails() {
+        // NoSides is required="Y" in the test dictionary, and minimalReport() has no sides.
+        RuneFIXSerializationException exception = assertThrows(RuneFIXSerializationException.class,
+                () -> mapper.writeValueAsString(minimalReport(), true));
+
+        assertEquals(RuneFIXSerializerIssue.Code.FIX_VALIDATION_FAILED, exception.getErrors().get(0).getCode());
+        // Without validation the same value writes normally.
+        assertEquals("571=TR-1|", body(mapper.writeValueAsString(minimalReport())));
+    }
+
+    // ---------------------------------------------------------------------------
     // Jackson ObjectMapper integration
     // ---------------------------------------------------------------------------
 

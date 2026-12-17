@@ -63,3 +63,22 @@ type FixUnknownLabelReport:
 type FixUnlabelledReport:
     [rootType]
     tradeReportID string (1..1)
+
+type FixTradeDatesReport:
+    [rootType]
+    tradeReportID string (1..1)
+        [label "TradeReportID"]
+    tradeDate date (0..1)
+        [label "TradeDate"]
+    transactTime zonedDateTime (0..1)
+        [label "TransactTime"]
+    transBkdTime dateTime (0..1)
+        [label "TransBkdTime"]
+    mdEntryDate date (0..1)
+        [label "MDEntryDate"]
+    mdEntryTime time (0..1)
+        [label "MDEntryTime"]
+    maturityMonthYear date (0..1)
+        [label "MaturityMonthYear"]
+    side FixSide (0..*)
+        [label "NoSides"]

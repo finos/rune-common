@@ -62,6 +62,9 @@ env:
     "
   REPORT_PATH: "target/generated-resources"
 
+permissions:
+  contents: read
+
 jobs:
   scan:
     runs-on: ubuntu-latest

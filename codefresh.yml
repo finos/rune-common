@@ -36,6 +36,7 @@ steps:
           releaseNameNotDefined: "${{TAG_REPO}} == true"
     commands:
       - cf_export RELEASE_NAME=${{TAG_NAME}}
+      - cf_export CENTRAL_WAIT_UNTIL=PUBLISHED
 
   SnapshotProperties:
     title: Setup snapshot build
@@ -47,6 +48,7 @@ steps:
           releaseNameNotDefined: "${{TAG_REPO}} == false"
     commands:
       - cf_export RELEASE_NAME=${{GLOBAL_RELEASE_VERSION}}.${{CF_BRANCH_TAG_NORMALIZED}}-SNAPSHOT
+      - cf_export CENTRAL_WAIT_UNTIL=VALIDATED
 
   # Exports GCP_ACCESS_TOKEN, which the Artifact Registry servers in settings.xml
   # use as their Basic auth password, by workload identity federation rather than
@@ -76,7 +78,7 @@ steps:
       - export CI_DEPLOY_PASSWORD="${{CI_DEPLOY_PASSWORD}}"
       - export GPG_KEYNAME="${{GPG_KEYNAME}}"
       - export GPG_PASSPHRASE="${{GPG_PASSPHRASE}}"
-      - mvn -B ${{MVN_CLI_OPT}} clean install org.sonatype.central:central-publishing-maven-plugin:0.7.0:publish -P release
+      - mvn -B ${{MVN_CLI_OPT}} clean install org.sonatype.central:central-publishing-maven-plugin:0.7.0:publish -DwaitUntil=${{CENTRAL_WAIT_UNTIL}} -P release
 
   NotifySlackOnFail:
     title: Trigger Slack dev channel notification if main build failed
